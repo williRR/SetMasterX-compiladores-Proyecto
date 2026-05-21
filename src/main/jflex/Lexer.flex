@@ -12,13 +12,12 @@ import java_cup.runtime.Symbol;
 %cup
 
 %{
-    private Symbol symbol(TokenType type) {
-        return new Symbol(type.ordinal(), yyline + 1, yycolumn + 1, yytext());
-    }
-
-    private Symbol symbol(TokenType type, Object value) {
-        return new Symbol(type.ordinal(), yyline + 1, yycolumn + 1, value);
-    }
+    private Symbol symbol(int symCode) {
+        return new Symbol(symCode, yyline + 1, yycolumn + 1, yytext());
+     }
+    private Symbol symbol(int symCode, Object value) {
+        return new Symbol(symCode, yyline + 1, yycolumn + 1, value);
+     }
 %}
 
 %eofval{
@@ -40,36 +39,36 @@ Espacios      = [ \t\r\n\f]+
 [/][*][^*]*[*]+([^/*][^*]*[*]+)*[/]   { /* ignorar */ }
 
 // Tokens de estructura
-"SET_START"               { return symbol(TokenType.SET_START); }
-"SET_END"                 { return symbol(TokenType.SET_END); }
-"INICIO"                  { return symbol(TokenType.INICIO); }
-"FIN"                     { return symbol(TokenType.FIN); }
-"SI"                      { return symbol(TokenType.SI); }
-"ENTONCES"                { return symbol(TokenType.ENTONCES); }
-"PARA_CADA"               { return symbol(TokenType.PARA_CADA); }
-"EN"                      { return symbol(TokenType.EN); }
-"VENN"                    { return symbol(TokenType.VENN); }
+"SET_START"               { return symbol(sym.SET_START); }
+"SET_END"                 { return symbol(sym.SET_END); }
+"INICIO"                  { return symbol(sym.INICIO); }
+"FIN"                     { return symbol(sym.FIN); }
+"SI"                      { return symbol(sym.SI); }
+"ENTONCES"                { return symbol(sym.ENTONCES); }
+"PARA_CADA"               { return symbol(sym.PARA_CADA); }
+"EN"                      { return symbol(sym.EN); }
+"VENN"                    { return symbol(sym.VENN); }
 
 // Operadores de conjuntos
-"U"                       { return symbol(TokenType.UNION); }
-"\u2229"                  { return symbol(TokenType.INTERSECCION); }
-"-"                       { return symbol(TokenType.DIFERENCIA); }
-"\u2206"                  { return symbol(TokenType.DIFERENCIA_SIMETRICA); }
+"U"                       { return symbol(sym.UNION); }
+"\u2229"                  { return symbol(sym.INTERSECCION); }
+"-"                       { return symbol(sym.DIFERENCIA); }
+"\u2206"                  { return symbol(sym.DIFERENCIA_SIMETRICA); }
 
 // Operadores relacionales y símbolos
-"\u2286"                  { return symbol(TokenType.CONTENCION); }
-"\u2208"                  { return symbol(TokenType.PERTENENCIA); }
-"=="                      { return symbol(TokenType.IGUALDAD); }
-"="                       { return symbol(TokenType.ASIGNACION); }
-"{"                       { return symbol(TokenType.LLAVE_ABRE); }
-"}"                       { return symbol(TokenType.LLAVE_CIERRA); }
-"("                       { return symbol(TokenType.PAREN_ABRE); }
-")"                       { return symbol(TokenType.PAREN_CIERRA); }
-","                       { return symbol(TokenType.COMA); }
+"\u2286"                  { return symbol(sym.CONTENCION); }
+"\u2208"                  { return symbol(sym.PERTENENCIA); }
+"=="                      { return symbol(sym.IGUALDAD); }
+"="                       { return symbol(sym.ASIGNACION); }
+"{"                       { return symbol(sym.LLAVE_ABRE); }
+"}"                       { return symbol(sym.LLAVE_CIERRA); }
+"("                       { return symbol(sym.PAREN_ABRE); }
+")"                       { return symbol(sym.PAREN_CIERRA); }
+","                       { return symbol(sym.COMA); }
 
 // Literales
-{Numero}                  { return symbol(TokenType.ENTERO, Integer.parseInt(yytext())); }
-{Identificador}           { return symbol(TokenType.IDENTIFICADOR); }
+{Numero}                  { return symbol(sym.ENTERO, Integer.parseInt(yytext())); }
+{Identificador}           { return symbol(sym.IDENTIFICADOR); }
 
 // Regla crítica de error (siempre al final)
-[^]                       { return symbol(TokenType.ERROR, new LexicalError(yytext(), yyline + 1, yycolumn + 1)); }
+[^]                       { throw new RuntimeException("Carácter no válido: " + yytext()); }
