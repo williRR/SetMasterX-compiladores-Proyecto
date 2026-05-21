@@ -1,0 +1,126 @@
+package com.setmasterx;
+
+import java_cup.runtime.Symbol;
+
+parser code {:
+    @Override
+    public void syntax_error(Symbol cur_token) {
+        String lexeme = (cur_token.value == null) ? "" : cur_token.value.toString();
+        System.err.printf(
+            "Error sintáctico en línea %d, columna %d: token inválido '%s'%n",
+            cur_token.left, cur_token.right, lexeme
+        );
+    }
+:};
+
+action code {:
+    private void log(String msg) {
+        System.out.println(msg);
+    }
+:};
+
+/* ========= Terminales ========= */
+terminal SET_START, SET_END, INICIO, FIN, SI, ENTONCES, PARA_CADA, EN, VENN;
+terminal UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
+terminal CONTENCION, PERTENENCIA, ASIGNACION, IGUALDAD;
+terminal LLAVE_ABRE, LLAVE_CIERRA, PAREN_ABRE, PAREN_CIERRA, COMA;
+terminal IDENTIFICADOR, ENTERO, CARACTER;
+
+/* ========= No terminales ========= */
+non terminal programa;
+non terminal bloque;
+non terminal sentencia;
+non terminal lista_sentencias;
+non terminal declaracion;
+non terminal asignacion;
+non terminal expresion;
+non terminal conjunto;
+non terminal lista_elementos;
+non terminal elemento;
+non terminal condicion;
+non terminal llamada_venn;
+non terminal lista_args;
+non terminal lista_conjuntos;
+
+/* ========= Precedencia ========= */
+precedence left UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
+precedence left IGUALDAD, CONTENCION, PERTENENCIA;
+
+/* ========= Símbolo inicial ========= */
+start with programa;
+
+/* ========= Gramática ========= */
+programa
+    ::= SET_START lista_sentencias SET_END
+    | INICIO lista_sentencias FIN
+    ;
+
+lista_sentencias
+    ::= lista_sentencias sentencia
+    | sentencia
+    ;
+
+sentencia
+    ::= declaracion
+    | asignacion
+    | condicion
+    | llamada_venn
+    ;
+
+declaracion
+    ::= IDENTIFICADOR ASIGNACION conjunto
+    ;
+
+asignacion
+    ::= IDENTIFICADOR ASIGNACION expresion
+    ;
+
+bloque
+    ::= LLAVE_ABRE lista_sentencias LLAVE_CIERRA
+    | sentencia
+    ;
+
+condicion
+    ::= SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
+    | SI condicion ENTONCES bloque
+    ;
+
+llamada_venn
+    ::= VENN PAREN_ABRE lista_conjuntos PAREN_CIERRA
+    ;
+
+lista_conjuntos
+    ::= lista_conjuntos COMA IDENTIFICADOR
+    | IDENTIFICADOR
+    ;
+
+expresion
+    ::= IDENTIFICADOR
+    | ENTERO
+    | conjunto
+    | expresion UNION expresion
+    | expresion INTERSECCION expresion
+    | expresion DIFERENCIA expresion
+    | expresion DIFERENCIA_SIMETRICA expresion
+    ;
+
+conjunto
+    ::= LLAVE_ABRE lista_elementos LLAVE_CIERRA
+    ;
+
+lista_elementos
+    ::= lista_elementos COMA elemento
+    | elemento
+    ;
+
+elemento
+    ::= IDENTIFICADOR
+    | ENTERO
+    | CARACTER
+    ;
+
+condicion
+    ::= expresion IGUALDAD expresion
+    | expresion CONTENCION expresion
+    | expresion PERTENENCIA expresion
+    ;
