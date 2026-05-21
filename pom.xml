@@ -39,6 +39,34 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>generate-cup</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <mainClass>java_cup.Main</mainClass>
+                            <classpathScope>compile</classpathScope>
+                            <arguments>
+                                <argument>-destdir</argument>
+                                <argument>${project.build.directory}/generated-sources/cup</argument>
+                                <argument>-parser</argument>
+                                <argument>Parser</argument>
+                                <argument>-symbols</argument>
+                                <argument>sym</argument>
+                                <argument>${project.basedir}/src/main/cup/parser.cup</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
                 <groupId>de.jflex</groupId>
                 <artifactId>jflex-maven-plugin</artifactId>
                 <version>${jflex.version}</version>
@@ -65,13 +93,14 @@
                 <version>3.6.0</version>
                 <executions>
                     <execution>
-                        <id>add-jflex-source</id>
+                        <id>add-cup-source</id>
                         <phase>generate-sources</phase>
                         <goals>
                             <goal>add-source</goal>
                         </goals>
                         <configuration>
                             <sources>
+                                <source>${project.build.directory}/generated-sources/cup</source>
                                 <source>${project.build.directory}/generated-sources/jflex</source>
                             </sources>
                         </configuration>
