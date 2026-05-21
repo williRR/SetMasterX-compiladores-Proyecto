@@ -6,12 +6,6 @@ import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.ArrayList;
-import java_cup.runtime.Symbol;
 
 public class Main {
 
@@ -22,77 +16,29 @@ public class Main {
 
         int result = chooser.showOpenDialog(null);
         if (result != JFileChooser.APPROVE_OPTION) {
-            System.out.println("No se seleccionó archivo.");
+            System.out.println("No se selecciono archivo.");
             return;
         }
-
-        Map<String, Token> conjuntos = new LinkedHashMap<>();
-        Map<String, List<Token>> elementosPorConjunto = new HashMap<>();
-
-        int totalTokensProcesados = 0;
-        boolean dentroDeLlaves = false;
-        String conjuntoActual = null;
-        String ultimoIdentificador = null;
 
         try (Reader reader = new InputStreamReader(
                 new FileInputStream(chooser.getSelectedFile()), StandardCharsets.UTF_8)) {
 
             Lexer lexer = new Lexer(reader);
+            Parser parser = new Parser(lexer);
 
-            System.out.println("=== TABLA DE TOKENS ===");
+            // Ejecucion normal del parser
+            parser.parse();
 
-            Symbol s;
-            while ((s = lexer.next_token()) != null) {
-                TokenType type = (s.sym >= 0 && s.sym < TokenType.values().length)
-                        ? TokenType.values()[s.sym]
-                        : TokenType.ERROR;
+            // Si quieres ver trazas detalladas del parser, usa:
+            // parser.debug_parse();
 
-                if (type == TokenType.ERROR && s.value instanceof LexicalError error) {
-                    System.out.printf("[LINEA: %d, COLUMNA: %d] | SÍMBOLO NO VÁLIDO: \"%s\"%n",
-                            error.line(), error.column(), error.symbol());
-                    totalTokensProcesados++;
-                    continue;
-                }
+            System.out.println("Analisis sintactico completado sin errores.");
 
-                String lexema = (s.value == null) ? "" : s.value.toString();
-                Token token = new Token(type, lexema, s.left, s.right);
-
-                System.out.printf("[LINEA: %d, COLUMNA: %d] | TOKEN: %s | VALOR: \"%s\"%n",
-                        token.line(), token.column(), token.type(), token.lexeme());
-
-                totalTokensProcesados++;
-
-                if (type == TokenType.LLAVE_ABRE) {
-                    dentroDeLlaves = true;
-                    conjuntoActual = ultimoIdentificador;
-                    continue;
-                }
-
-                if (type == TokenType.LLAVE_CIERRA) {
-                    dentroDeLlaves = false;
-                    conjuntoActual = null;
-                    continue;
-                }
-
-                if (type == TokenType.IDENTIFICADOR && !dentroDeLlaves) {
-                    ultimoIdentificador = lexema;
-                    conjuntos.putIfAbsent(lexema, token);
-                    continue;
-                }
-
-                if (dentroDeLlaves &&
-                        (type == TokenType.IDENTIFICADOR || type == TokenType.ENTERO || type == TokenType.CARACTER)) {
-                    String clave = (conjuntoActual == null) ? "__SIN_CONJUNTO__" : conjuntoActual;
-                    elementosPorConjunto.computeIfAbsent(clave, k -> new ArrayList<>()).add(token);
-                }
-            }
-
-            System.out.println();
-            System.out.println("=== RESUMEN FINAL ===");
-            System.out.println("Conjuntos detectados: " + conjuntos.size());
-            System.out.println("Tokens procesados: " + totalTokensProcesados);
-
+        } catch (RuntimeException e) {
+            // Aqui suelen caer errores lexicos lanzados desde Lexer.flex
+            System.err.println("Error lexico: " + e.getMessage());
         } catch (Exception e) {
+            // Aqui suelen caer errores del parser u otros errores de ejecucion
             System.err.println("Error al procesar archivo: " + e.getMessage());
         }
     }
