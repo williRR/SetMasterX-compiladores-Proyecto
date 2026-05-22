@@ -39,28 +39,21 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.1.0</version>
+                <groupId>com.github.vbmacher</groupId>
+                <artifactId>cup-maven-plugin</artifactId>
+                <version>${cup.version}</version>
                 <executions>
                     <execution>
                         <id>generate-cup</id>
                         <phase>generate-sources</phase>
                         <goals>
-                            <goal>java</goal>
+                            <goal>generate</goal>
                         </goals>
                         <configuration>
-                            <mainClass>java_cup.Main</mainClass>
-                            <classpathScope>compile</classpathScope>
-                            <arguments>
-                                <argument>-destdir</argument>
-                                <argument>${project.build.directory}/generated-sources/cup</argument>
-                                <argument>-parser</argument>
-                                <argument>Parser</argument>
-                                <argument>-symbols</argument>
-                                <argument>sym</argument>
-                                <argument>${project.basedir}/src/main/cup/parser.cup</argument>
-                            </arguments>
+                            <cupDefinition>${project.basedir}/src/main/cup/parser.cup</cupDefinition>
+                            <outputDirectory>${project.build.directory}/generated-sources/cup</outputDirectory>
+                            <className>Parser</className>
+                            <symbolsName>sym</symbolsName>
                         </configuration>
                     </execution>
                 </executions>
