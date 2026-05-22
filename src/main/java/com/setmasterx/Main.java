@@ -6,11 +6,26 @@ import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.io.File;
+import java.util.prefs.Preferences;
 
 public class Main {
 
     public static void main(String[] args) {
+        // Preferences para recordar la ultima ruta
+        Preferences prefs = Preferences.userNodeForPackage(Main.class);
+        String lastDir = prefs.get("lastDir", null);
+
         JFileChooser chooser = new JFileChooser();
+
+        // Si hay una ruta guardada y existe, usarla como directorio inicial
+        if (lastDir != null) {
+            File dir = new File(lastDir);
+            if (dir.exists() && dir.isDirectory()) {
+                chooser.setCurrentDirectory(dir);
+            }
+        }
+
         chooser.setDialogTitle("Selecciona archivo fuente de SetMaster X");
         chooser.setFileFilter(new FileNameExtensionFilter("SetMaster X (*.cs, *.txt)", "cs", "txt"));
 
@@ -20,6 +35,20 @@ public class Main {
             return;
         }
 
+        // Guardar la carpeta padre seleccionada en Preferences para la proxima ejecución
+        File selected = chooser.getSelectedFile();
+        if (selected != null) {
+            String parent = selected.getParent();
+            if (parent != null) {
+                try {
+                    prefs.put("lastDir", parent);
+                    prefs.flush(); // opcional: fuerza persistencia inmediata
+                } catch (Exception e) {
+                    // No fatal: seguimos sin interrumpir la ejecucion si falla el guardado
+                    System.err.println("No se pudo guardar la ruta: " + e.getMessage());
+                }
+            }
+        }
         try (Reader reader = new InputStreamReader(
                 new FileInputStream(chooser.getSelectedFile()), StandardCharsets.UTF_8)) {
 
@@ -28,9 +57,6 @@ public class Main {
 
             // Ejecucion normal del parser
             parser.parse();
-
-            // Si quieres ver trazas detalladas del parser, usa:
-            // parser.debug_parse();
 
             System.out.println("Analisis sintactico completado sin errores.");
 
