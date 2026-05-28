@@ -1,5 +1,10 @@
 package com.setmasterx;
 
+import com.setmasterx.ast.ProgramNode;
+import com.setmasterx.semantic.SemanticAnalyzer;
+import com.setmasterx.semantic.SemanticError;
+import java_cup.runtime.Symbol;
+
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.io.FileInputStream;
@@ -8,6 +13,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.io.File;
 import java.util.prefs.Preferences;
+import java.util.List;
 
 public class Main {
 
@@ -55,10 +61,22 @@ public class Main {
             Lexer lexer = new Lexer(reader);
             Parser parser = new Parser(lexer);
 
-            // Ejecucion normal del parser
-            parser.parse();
+            // El parser devuelve el AST del programa para ejecutar analisis semantico.
+            Symbol parseResult = parser.parse();
+            ProgramNode program = (ProgramNode) parseResult.value;
 
             System.out.println("Analisis sintactico completado sin errores.");
+
+            SemanticAnalyzer semanticAnalyzer = new SemanticAnalyzer();
+            List<SemanticError> semanticErrors = semanticAnalyzer.analyze(program);
+            if (semanticErrors.isEmpty()) {
+                System.out.println("Analisis semantico completado sin errores.");
+            } else {
+                for (SemanticError semanticError : semanticErrors) {
+                    System.err.println(semanticError);
+                }
+                System.err.println("Se detectaron " + semanticErrors.size() + " error(es) semantico(s).");
+            }
 
         } catch (RuntimeException e) {
             // Aqui suelen caer errores lexicos lanzados desde Lexer.flex

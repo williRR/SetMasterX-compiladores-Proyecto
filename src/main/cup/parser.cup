@@ -1,6 +1,28 @@
 package com.setmasterx;
 
+import com.setmasterx.ast.AssignmentStatement;
+import com.setmasterx.ast.BinaryExpression;
+import com.setmasterx.ast.BinaryOperator;
+import com.setmasterx.ast.BlockStatement;
+import com.setmasterx.ast.CharacterLiteralExpression;
+import com.setmasterx.ast.ComparatorOperator;
+import com.setmasterx.ast.ConditionNode;
+import com.setmasterx.ast.DeclKind;
+import com.setmasterx.ast.DeclarationStatement;
+import com.setmasterx.ast.ExpressionNode;
+import com.setmasterx.ast.ExpressionStatement;
+import com.setmasterx.ast.ForEachStatement;
+import com.setmasterx.ast.IdentifierExpression;
+import com.setmasterx.ast.IfStatement;
+import com.setmasterx.ast.IntegerLiteralExpression;
+import com.setmasterx.ast.ProgramNode;
+import com.setmasterx.ast.SetLiteralExpression;
+import com.setmasterx.ast.StatementNode;
+import com.setmasterx.ast.VennStatement;
 import java_cup.runtime.Symbol;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /* =========================
    Parser behavior / errors
@@ -29,6 +51,17 @@ action code {:
         final boolean TRACE = false;
         if (TRACE) System.out.println("[PARSER] " + msg);
     }
+
+    private List newList(Object first) {
+        List list = new ArrayList();
+        list.add(first);
+        return list;
+    }
+
+    private List append(List list, Object item) {
+        list.add(item);
+        return list;
+    }
 :};
 
 /* =========================
@@ -41,41 +74,43 @@ terminal ASIGNACION;                  // "="
 terminal UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
 terminal IGUALDAD, CONTENCION, PERTENENCIA;
 terminal LLAVE_ABRE, LLAVE_CIERRA, PAREN_ABRE, PAREN_CIERRA, COMA;
-terminal IDENTIFICADOR, ENTERO, CARACTER;
+terminal String IDENTIFICADOR;
+terminal Integer ENTERO;
+terminal Character CARACTER;
 terminal TIPO_ENTERO;
 
 /* =========================
    Non terminals
    ========================= */
-non terminal programa;
+non terminal ProgramNode programa;
 
-non terminal lista_sentencias;
-non terminal sentencia;
-non terminal bloque;
+non terminal List lista_sentencias;
+non terminal StatementNode sentencia;
+non terminal StatementNode bloque;
 
-non terminal declaracion_universo;
-non terminal declaracion_conjunto;
-non terminal declaracion_entero;
-non terminal asignacion;
+non terminal StatementNode declaracion_universo;
+non terminal StatementNode declaracion_conjunto;
+non terminal StatementNode declaracion_entero;
+non terminal StatementNode asignacion;
 
-non terminal sentencia_if;
-non terminal sentencia_foreach;
-non terminal llamada_venn;
+non terminal StatementNode sentencia_if;
+non terminal StatementNode sentencia_foreach;
+non terminal StatementNode llamada_venn;
 
-non terminal condicion;
-non terminal comparador;
-non terminal operando_condicion;
+non terminal ConditionNode condicion;
+non terminal ComparatorOperator comparador;
+non terminal ExpressionNode operando_condicion;
 
-non terminal expresion;
-non terminal expresion_union;
-non terminal expresion_interseccion;
-non terminal expresion_diferencia;
-non terminal expresion_primaria;
+non terminal ExpressionNode expresion;
+non terminal ExpressionNode expresion_union;
+non terminal ExpressionNode expresion_interseccion;
+non terminal ExpressionNode expresion_diferencia;
+non terminal ExpressionNode expresion_primaria;
 
-non terminal conjunto_literal;
-non terminal lista_elementos;
-non terminal lista_expresiones;
-non terminal conjunto_o_expresion;
+non terminal ExpressionNode conjunto_literal;
+non terminal List lista_elementos;
+non terminal List lista_expresiones;
+non terminal ExpressionNode conjunto_o_expresion;
 
 /* =========================
    Precedence / associativity
@@ -96,43 +131,61 @@ start with programa;
 /* Estructura obligatoria:
    SET_START <nombrePrograma> INICIO ... FIN SET_END */
 programa
-    ::= SET_START IDENTIFICADOR INICIO lista_sentencias FIN SET_END
+    ::= SET_START:s IDENTIFICADOR:n INICIO lista_sentencias:ls FIN SET_END
+        {: RESULT = new ProgramNode(n, (List<StatementNode>) ls, sleft, sright); :}
     ;
 
 /* Secuencia de sentencias */
 lista_sentencias
-    ::= lista_sentencias sentencia
-    | sentencia
+    ::= lista_sentencias:ls sentencia:s
+        {: RESULT = append(ls, s); :}
+    | sentencia:s
+        {: RESULT = newList(s); :}
     ;
 
 sentencia
-    ::= declaracion_universo
-    | declaracion_conjunto
-    | declaracion_entero
-    | asignacion
-    | sentencia_if
-    | sentencia_foreach
-    | llamada_venn
-    | expresion
+    ::= declaracion_universo:s
+        {: RESULT = s; :}
+    | declaracion_conjunto:s
+        {: RESULT = s; :}
+    | declaracion_entero:s
+        {: RESULT = s; :}
+    | asignacion:s
+        {: RESULT = s; :}
+    | sentencia_if:s
+        {: RESULT = s; :}
+    | sentencia_foreach:s
+        {: RESULT = s; :}
+    | llamada_venn:s
+        {: RESULT = s; :}
+    | expresion:e
+        {: RESULT = new ExpressionStatement(e, eleft, eright); :}
     ;
 
 /* Bloque SOLO con llaves */
 bloque
-    ::= LLAVE_ABRE lista_sentencias LLAVE_CIERRA
+    ::= LLAVE_ABRE:l lista_sentencias:ls LLAVE_CIERRA
+        {: RESULT = new BlockStatement((List<StatementNode>) ls, lleft, lright); :}
     ;
 
 /* Si: cuerpo puede ser bloque o una sentencia simple */
 sentencia_if
-    ::= SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
-    | SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES sentencia
-    | SI condicion ENTONCES bloque
-    | SI condicion ENTONCES sentencia
+    ::= SI:s PAREN_ABRE condicion:c PAREN_CIERRA ENTONCES bloque:b
+        {: RESULT = new IfStatement(c, b, sleft, sright); :}
+    | SI:s PAREN_ABRE condicion:c PAREN_CIERRA ENTONCES sentencia:b
+        {: RESULT = new IfStatement(c, b, sleft, sright); :}
+    | SI:s condicion:c ENTONCES bloque:b
+        {: RESULT = new IfStatement(c, b, sleft, sright); :}
+    | SI:s condicion:c ENTONCES sentencia:b
+        {: RESULT = new IfStatement(c, b, sleft, sright); :}
     ;
 
 /* Foreach: cuerpo puede ser bloque o una sentencia simple */
 sentencia_foreach
-    ::= PARA_CADA IDENTIFICADOR EN IDENTIFICADOR bloque
-    | PARA_CADA IDENTIFICADOR EN IDENTIFICADOR sentencia
+    ::= PARA_CADA:p IDENTIFICADOR:i EN IDENTIFICADOR:setName bloque:b
+        {: RESULT = new ForEachStatement(i, setName, b, pleft, pright); :}
+    | PARA_CADA:p IDENTIFICADOR:i EN IDENTIFICADOR:setName sentencia:b
+        {: RESULT = new ForEachStatement(i, setName, b, pleft, pright); :}
     ;
 
 /* ---------- Declaraciones ---------- */
@@ -141,7 +194,8 @@ sentencia_foreach
    universo U = {1,2,3}
 */
 declaracion_universo
-    ::= UNIVERSO IDENTIFICADOR ASIGNACION conjunto_literal
+    ::= UNIVERSO:u IDENTIFICADOR:id ASIGNACION conjunto_literal:value
+        {: RESULT = new DeclarationStatement(DeclKind.UNIVERSO, id, value, uleft, uright); :}
     ;
 
 /* Ejemplo:
@@ -149,14 +203,16 @@ declaracion_universo
    conjunto B = A UNION {3}
 */
 declaracion_conjunto
-    ::= CONJUNTO IDENTIFICADOR ASIGNACION conjunto_o_expresion
+    ::= CONJUNTO:c IDENTIFICADOR:id ASIGNACION conjunto_o_expresion:value
+        {: RESULT = new DeclarationStatement(DeclKind.CONJUNTO, id, value, cleft, cright); :}
     ;
 
 /* Ejemplo:
    ENTERO numero = 10
 */
 declaracion_entero
-    ::= TIPO_ENTERO IDENTIFICADOR ASIGNACION ENTERO
+    ::= TIPO_ENTERO:t IDENTIFICADOR:id ASIGNACION ENTERO:n
+        {: RESULT = new DeclarationStatement(DeclKind.ENTERO, id, new IntegerLiteralExpression(n, nleft, nright), tleft, tright); :}
     ;
 
 /* Asignacion general:
@@ -164,13 +220,16 @@ declaracion_entero
    A = {1, 2, 3}
 */
 asignacion
-    ::= IDENTIFICADOR ASIGNACION conjunto_o_expresion
+    ::= IDENTIFICADOR:id ASIGNACION conjunto_o_expresion:value
+        {: RESULT = new AssignmentStatement(id, value, idleft, idright); :}
     ;
 
 /* Puede ser un conjunto literal O una expresion */
 conjunto_o_expresion
-    ::= conjunto_literal
-    | expresion
+    ::= conjunto_literal:setExpr
+        {: RESULT = setExpr; :}
+    | expresion:expr
+        {: RESULT = expr; :}
     ;
 
 /* ---------- Llamada especial ---------- */
@@ -182,75 +241,104 @@ conjunto_o_expresion
    VENN(A U B ∩ C)         -> una expresión compleja
 */
 llamada_venn
-    ::= VENN PAREN_ABRE lista_expresiones PAREN_CIERRA
+    ::= VENN:v PAREN_ABRE lista_expresiones:args PAREN_CIERRA
+        {: RESULT = new VennStatement((List<ExpressionNode>) args, vleft, vright); :}
     ;
 
 lista_expresiones
-    ::= lista_expresiones COMA expresion
-    | expresion
+    ::= lista_expresiones:ls COMA expresion:e
+        {: RESULT = append(ls, e); :}
+    | expresion:e
+        {: RESULT = newList(e); :}
     ;
 
 /* ---------- Condiciones logicas ---------- */
 
 /* Un operando en condición puede ser una expresion o un conjunto literal */
 operando_condicion
-    ::= expresion
-    | conjunto_literal
+    ::= expresion:e
+        {: RESULT = e; :}
+    | conjunto_literal:setExpr
+        {: RESULT = setExpr; :}
     ;
 
 condicion
-    ::= operando_condicion comparador operando_condicion
+    ::= operando_condicion:leftExpr comparador:op operando_condicion:rightExpr
+        {: RESULT = new ConditionNode(leftExpr, op, rightExpr, leftExprleft, leftExprright); :}
     ;
 
 comparador
     ::= IGUALDAD
+        {: RESULT = ComparatorOperator.IGUALDAD; :}
     | CONTENCION
+        {: RESULT = ComparatorOperator.CONTENCION; :}
     | PERTENENCIA
+        {: RESULT = ComparatorOperator.PERTENENCIA; :}
     ;
 
 /* ---------- Expresiones de conjuntos ---------- */
 /* Se modela por niveles para reducir conflictos */
 
 expresion
-    ::= expresion_union
+    ::= expresion_union:e
+        {: RESULT = e; :}
     ;
 
 expresion_union
-    ::= expresion_union UNION expresion_interseccion
-    | expresion_interseccion
+    ::= expresion_union:left UNION:u expresion_interseccion:right
+        {: RESULT = new BinaryExpression(left, BinaryOperator.UNION, right, uleft, uright); :}
+    | expresion_interseccion:e
+        {: RESULT = e; :}
     ;
 
 expresion_interseccion
-    ::= expresion_interseccion INTERSECCION expresion_diferencia
-    | expresion_diferencia
+    ::= expresion_interseccion:left INTERSECCION:i expresion_diferencia:right
+        {: RESULT = new BinaryExpression(left, BinaryOperator.INTERSECCION, right, ileft, iright); :}
+    | expresion_diferencia:e
+        {: RESULT = e; :}
     ;
 
 expresion_diferencia
-    ::= expresion_diferencia DIFERENCIA expresion_primaria
-    | expresion_diferencia DIFERENCIA_SIMETRICA expresion_primaria
-    | expresion_primaria
+    ::= expresion_diferencia:left DIFERENCIA:d expresion_primaria:right
+        {: RESULT = new BinaryExpression(left, BinaryOperator.DIFERENCIA, right, dleft, dright); :}
+    | expresion_diferencia:left DIFERENCIA_SIMETRICA:ds expresion_primaria:right
+        {: RESULT = new BinaryExpression(left, BinaryOperator.DIFERENCIA_SIMETRICA, right, dsleft, dsright); :}
+    | expresion_primaria:e
+        {: RESULT = e; :}
     ;
 
 /* Expresión primaria SIN conjunto_literal para evitar conflictos */
 expresion_primaria
-    ::= IDENTIFICADOR
-    | ENTERO
-    | CARACTER
-    | PAREN_ABRE expresion PAREN_CIERRA
+    ::= IDENTIFICADOR:id
+        {: RESULT = new IdentifierExpression(id, idleft, idright); :}
+    | ENTERO:n
+        {: RESULT = new IntegerLiteralExpression(n, nleft, nright); :}
+    | CARACTER:c
+        {: RESULT = new CharacterLiteralExpression(c, cleft, cright); :}
+    | PAREN_ABRE expresion:e PAREN_CIERRA
+        {: RESULT = e; :}
     ;
 
 /* ---------- Literales de conjunto ---------- */
 
 conjunto_literal
-    ::= LLAVE_ABRE lista_elementos LLAVE_CIERRA
-    | LLAVE_ABRE LLAVE_CIERRA
+    ::= LLAVE_ABRE:l lista_elementos:elements LLAVE_CIERRA
+        {: RESULT = new SetLiteralExpression((List<ExpressionNode>) elements, lleft, lright); :}
+    | LLAVE_ABRE:l LLAVE_CIERRA
+        {: RESULT = new SetLiteralExpression(new ArrayList<>(), lleft, lright); :}
     ;
 
 lista_elementos
-    ::= lista_elementos COMA IDENTIFICADOR
-    | lista_elementos COMA ENTERO
-    | lista_elementos COMA CARACTER
-    | IDENTIFICADOR
-    | ENTERO
-    | CARACTER
+    ::= lista_elementos:ls COMA IDENTIFICADOR:id
+        {: RESULT = append(ls, new IdentifierExpression(id, idleft, idright)); :}
+    | lista_elementos:ls COMA ENTERO:n
+        {: RESULT = append(ls, new IntegerLiteralExpression(n, nleft, nright)); :}
+    | lista_elementos:ls COMA CARACTER:c
+        {: RESULT = append(ls, new CharacterLiteralExpression(c, cleft, cright)); :}
+    | IDENTIFICADOR:id
+        {: RESULT = newList(new IdentifierExpression(id, idleft, idright)); :}
+    | ENTERO:n
+        {: RESULT = newList(new IntegerLiteralExpression(n, nleft, nright)); :}
+    | CARACTER:c
+        {: RESULT = newList(new CharacterLiteralExpression(c, cleft, cright)); :}
     ;

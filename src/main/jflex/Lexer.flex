@@ -61,7 +61,9 @@ Espacios      = [ \t\r\n\f]+
 
 // Operadores relacionales y símbolos
 "\u2286"                  { return symbol(sym.CONTENCION); } // ⊆
+"⊆"                       { return symbol(sym.CONTENCION); }
 "\u2208"                  { return symbol(sym.PERTENENCIA); } // ∈
+"∈"                       { return symbol(sym.PERTENENCIA); }
 "=="                      { return symbol(sym.IGUALDAD); }
 "="                       { return symbol(sym.ASIGNACION); }
 "{"                       { return symbol(sym.LLAVE_ABRE); }
