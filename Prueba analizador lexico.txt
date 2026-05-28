@@ -1,0 +1,19 @@
+// Archivo de Prueba 1: Scanner y Lexemas
+SET_START
+ProgramaLexico //nombre del programa
+INICIO
+  CONJUNTO A = { 1, 2, 3 }
+  CONJUNTO B = { 3, 4, 5 }
+  ENTERO numero = 10
+
+  // Pruebas de operadores
+  A U B
+  A ∩ B
+  A - B
+  A Δ B
+
+  // Simbolos invalidos para forzar el reporte de linea y columna
+  @
+  $
+FIN
+SET_END

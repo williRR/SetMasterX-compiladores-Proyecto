@@ -42,13 +42,12 @@ terminal UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
 terminal IGUALDAD, CONTENCION, PERTENENCIA;
 terminal LLAVE_ABRE, LLAVE_CIERRA, PAREN_ABRE, PAREN_CIERRA, COMA;
 terminal IDENTIFICADOR, ENTERO, CARACTER;
+terminal TIPO_ENTERO;
 
 /* =========================
    Non terminals
    ========================= */
 non terminal programa;
-non terminal encabezado_programa;
-non terminal cierre_programa;
 
 non terminal lista_sentencias;
 non terminal sentencia;
@@ -56,6 +55,7 @@ non terminal bloque;
 
 non terminal declaracion_universo;
 non terminal declaracion_conjunto;
+non terminal declaracion_entero;
 non terminal asignacion;
 
 non terminal sentencia_if;
@@ -64,6 +64,7 @@ non terminal llamada_venn;
 
 non terminal condicion;
 non terminal comparador;
+non terminal operando_condicion;
 
 non terminal expresion;
 non terminal expresion_union;
@@ -73,8 +74,8 @@ non terminal expresion_primaria;
 
 non terminal conjunto_literal;
 non terminal lista_elementos;
-non terminal elemento;
-non terminal lista_identificadores;
+non terminal lista_expresiones;
+non terminal conjunto_o_expresion;
 
 /* =========================
    Precedence / associativity
@@ -92,20 +93,10 @@ start with programa;
    Grammar rules
    ========================= */
 
-/* Permite dos estilos de envoltura de programa */
+/* Estructura obligatoria:
+   SET_START <nombrePrograma> INICIO ... FIN SET_END */
 programa
-    ::= encabezado_programa lista_sentencias cierre_programa
-    ;
-
-/* Puedes conservar SET_START/SET_END o INICIO/FIN */
-encabezado_programa
-    ::= SET_START
-    | INICIO
-    ;
-
-cierre_programa
-    ::= SET_END
-    | FIN
+    ::= SET_START IDENTIFICADOR INICIO lista_sentencias FIN SET_END
     ;
 
 /* Secuencia de sentencias */
@@ -117,10 +108,12 @@ lista_sentencias
 sentencia
     ::= declaracion_universo
     | declaracion_conjunto
+    | declaracion_entero
     | asignacion
     | sentencia_if
     | sentencia_foreach
     | llamada_venn
+    | expresion
     ;
 
 /* Bloque SOLO con llaves */
@@ -130,10 +123,10 @@ bloque
 
 /* Si: cuerpo puede ser bloque o una sentencia simple */
 sentencia_if
-    ::= SI condicion ENTONCES bloque
-    | SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
-    | SI condicion ENTONCES sentencia
+    ::= SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
     | SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES sentencia
+    | SI condicion ENTONCES bloque
+    | SI condicion ENTONCES sentencia
     ;
 
 /* Foreach: cuerpo puede ser bloque o una sentencia simple */
@@ -156,34 +149,57 @@ declaracion_universo
    conjunto B = A UNION {3}
 */
 declaracion_conjunto
-    ::= CONJUNTO IDENTIFICADOR ASIGNACION expresion
+    ::= CONJUNTO IDENTIFICADOR ASIGNACION conjunto_o_expresion
+    ;
+
+/* Ejemplo:
+   ENTERO numero = 10
+*/
+declaracion_entero
+    ::= TIPO_ENTERO IDENTIFICADOR ASIGNACION ENTERO
     ;
 
 /* Asignacion general:
    A = B INTERSECCION C
+   A = {1, 2, 3}
 */
 asignacion
-    ::= IDENTIFICADOR ASIGNACION expresion
+    ::= IDENTIFICADOR ASIGNACION conjunto_o_expresion
     ;
 
+/* Puede ser un conjunto literal O una expresion */
+conjunto_o_expresion
+    ::= conjunto_literal
+    | expresion
+    ;
 
 /* ---------- Llamada especial ---------- */
 
-/* venn(A,B,C) */
+/* VENN: puede recibir identificadores o expresiones complejas */
+/* Ejemplos:
+   VENN(A, B, C)           -> identificadores simples
+   VENN(A U B, C ∩ D)      -> expresiones con operadores
+   VENN(A U B ∩ C)         -> una expresión compleja
+*/
 llamada_venn
-    ::= VENN PAREN_ABRE lista_identificadores PAREN_CIERRA
+    ::= VENN PAREN_ABRE lista_expresiones PAREN_CIERRA
     ;
 
-lista_identificadores
-    ::= lista_identificadores COMA IDENTIFICADOR
-    | IDENTIFICADOR
+lista_expresiones
+    ::= lista_expresiones COMA expresion
+    | expresion
     ;
 
 /* ---------- Condiciones logicas ---------- */
 
-/* Separada de estructuras SI para evitar ambiguedad */
+/* Un operando en condición puede ser una expresion o un conjunto literal */
+operando_condicion
+    ::= expresion
+    | conjunto_literal
+    ;
+
 condicion
-    ::= expresion comparador expresion
+    ::= operando_condicion comparador operando_condicion
     ;
 
 comparador
@@ -215,11 +231,11 @@ expresion_diferencia
     | expresion_primaria
     ;
 
+/* Expresión primaria SIN conjunto_literal para evitar conflictos */
 expresion_primaria
     ::= IDENTIFICADOR
     | ENTERO
     | CARACTER
-    | conjunto_literal
     | PAREN_ABRE expresion PAREN_CIERRA
     ;
 
@@ -231,12 +247,10 @@ conjunto_literal
     ;
 
 lista_elementos
-    ::= lista_elementos COMA elemento
-    | elemento
-    ;
-
-elemento
-    ::= IDENTIFICADOR
+    ::= lista_elementos COMA IDENTIFICADOR
+    | lista_elementos COMA ENTERO
+    | lista_elementos COMA CARACTER
+    | IDENTIFICADOR
     | ENTERO
     | CARACTER
     ;
