@@ -48,6 +48,8 @@ Espacios      = [ \t\r\n\f]+
 "PARA_CADA"               { return symbol(sym.PARA_CADA); }
 "EN"                      { return symbol(sym.EN); }
 "VENN"                    { return symbol(sym.VENN); }
+"UNIVERSO"                { return symbol(sym.UNIVERSO); }
+"CONJUNTO"                { return symbol(sym.CONJUNTO); }
 
 // Operadores de conjuntos
 "U"                       { return symbol(sym.UNION); }
@@ -67,6 +69,7 @@ Espacios      = [ \t\r\n\f]+
 ","                       { return symbol(sym.COMA); }
 
 // Literales
+"'"[^'\n\r]"'"            { return symbol(sym.CARACTER, yytext().charAt(1)); }
 {Numero}                  { return symbol(sym.ENTERO, Integer.parseInt(yytext())); }
 {Identificador}           { return symbol(sym.IDENTIFICADOR); }
 

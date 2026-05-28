@@ -2,106 +2,230 @@ package com.setmasterx;
 
 import java_cup.runtime.Symbol;
 
+/* =========================
+   Parser behavior / errors
+   ========================= */
 parser code {:
     @Override
     public void syntax_error(Symbol cur_token) {
-        String lexeme = (cur_token.value == null) ? "" : cur_token.value.toString();
-        System.err.printf(
-            "Error sintáctico en línea %d, columna %d: token inválido '%s'%n",
-            cur_token.left, cur_token.right, lexeme
-        );
+        String lexeme = (cur_token != null && cur_token.value != null)
+                ? cur_token.value.toString() : "<EOF>";
+        int line = (cur_token != null) ? cur_token.left : -1;
+        int col  = (cur_token != null) ? cur_token.right : -1;
+        System.err.printf("Error sintactico en linea %d, columna %d. Token: %s%n",
+                line, col, lexeme);
+    }
+
+    @Override
+    public void unrecovered_syntax_error(Symbol cur_token) throws Exception {
+        syntax_error(cur_token);
+        throw new Exception("No fue posible recuperar el analisis sintactico.");
     }
 :};
 
 action code {:
-    private void log(String msg) {
-        System.out.println(msg);
+    private void trace(String msg) {
+        // Cambia a false si no quieres trazas
+        final boolean TRACE = false;
+        if (TRACE) System.out.println("[PARSER] " + msg);
     }
 :};
 
-/* ======= Terminals (solo los realmente usados) ======= */
+/* =========================
+   Terminals
+   ========================= */
 terminal SET_START, SET_END, INICIO, FIN;
-terminal SI, ENTONCES, VENN, PARA_CADA, EN;
+terminal SI, ENTONCES, PARA_CADA, EN, VENN;
+terminal UNIVERSO, CONJUNTO;
+terminal ASIGNACION;                  // "="
 terminal UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
-terminal CONTENCION, PERTENENCIA, ASIGNACION, IGUALDAD;
+terminal IGUALDAD, CONTENCION, PERTENENCIA;
 terminal LLAVE_ABRE, LLAVE_CIERRA, PAREN_ABRE, PAREN_CIERRA, COMA;
 terminal IDENTIFICADOR, ENTERO, CARACTER;
 
-/* ======= Non-terminals ======= */
+/* =========================
+   Non terminals
+   ========================= */
 non terminal programa;
+non terminal encabezado_programa;
+non terminal cierre_programa;
+
 non terminal lista_sentencias;
 non terminal sentencia;
 non terminal bloque;
+
+non terminal declaracion_universo;
+non terminal declaracion_conjunto;
 non terminal asignacion;
+
 non terminal sentencia_if;
-non terminal for_loop;
+non terminal sentencia_foreach;
 non terminal llamada_venn;
-non terminal lista_args;
-non terminal conjunto;
+
+non terminal condicion;
+non terminal comparador;
+
+non terminal expresion;
+non terminal expresion_union;
+non terminal expresion_interseccion;
+non terminal expresion_diferencia;
+non terminal expresion_primaria;
+
+non terminal conjunto_literal;
 non terminal lista_elementos;
 non terminal elemento;
-non terminal expresion;
-non terminal termino;
-non terminal condicion;
+non terminal lista_identificadores;
 
-/* ======= Precedencia (operadores de conjuntos) ======= */
-precedence left UNION, INTERSECCION, DIFERENCIA, DIFERENCIA_SIMETRICA;
-precedence left IGUALDAD, CONTENCION, PERTENENCIA;
+/* =========================
+   Precedence / associativity
+   ========================= */
+precedence left UNION;
+precedence left INTERSECCION;
+precedence left DIFERENCIA, DIFERENCIA_SIMETRICA;
 
-/* ======= Start symbol ======= */
+/* =========================
+   Start symbol
+   ========================= */
 start with programa;
 
-/* ======= Grammar ======= */
+/* =========================
+   Grammar rules
+   ========================= */
 
+/* Permite dos estilos de envoltura de programa */
 programa
-    ::= SET_START lista_sentencias SET_END
-    | INICIO lista_sentencias FIN
+    ::= encabezado_programa lista_sentencias cierre_programa
     ;
 
+/* Puedes conservar SET_START/SET_END o INICIO/FIN */
+encabezado_programa
+    ::= SET_START
+    | INICIO
+    ;
+
+cierre_programa
+    ::= SET_END
+    | FIN
+    ;
+
+/* Secuencia de sentencias */
 lista_sentencias
     ::= lista_sentencias sentencia
-    | /* empty */
+    | sentencia
     ;
 
 sentencia
-    ::= asignacion
+    ::= declaracion_universo
+    | declaracion_conjunto
+    | asignacion
     | sentencia_if
-    | for_loop
+    | sentencia_foreach
     | llamada_venn
-    | bloque
     ;
 
+/* Bloque SOLO con llaves */
 bloque
     ::= LLAVE_ABRE lista_sentencias LLAVE_CIERRA
     ;
 
-/* Un solo tipo de asignación maneja tanto IDENT = conjunto como IDENT = expresion */
+/* Si: cuerpo puede ser bloque o una sentencia simple */
+sentencia_if
+    ::= SI condicion ENTONCES bloque
+    | SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
+    | SI condicion ENTONCES sentencia
+    | SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES sentencia
+    ;
+
+/* Foreach: cuerpo puede ser bloque o una sentencia simple */
+sentencia_foreach
+    ::= PARA_CADA IDENTIFICADOR EN IDENTIFICADOR bloque
+    | PARA_CADA IDENTIFICADOR EN IDENTIFICADOR sentencia
+    ;
+
+/* ---------- Declaraciones ---------- */
+
+/* Ejemplo:
+   universo U = {1,2,3}
+*/
+declaracion_universo
+    ::= UNIVERSO IDENTIFICADOR ASIGNACION conjunto_literal
+    ;
+
+/* Ejemplo:
+   conjunto A = {1,2}
+   conjunto B = A UNION {3}
+*/
+declaracion_conjunto
+    ::= CONJUNTO IDENTIFICADOR ASIGNACION expresion
+    ;
+
+/* Asignacion general:
+   A = B INTERSECCION C
+*/
 asignacion
     ::= IDENTIFICADOR ASIGNACION expresion
     ;
 
-/* If con paréntesis (más determinista) */
-sentencia_if
-    ::= SI PAREN_ABRE condicion PAREN_CIERRA ENTONCES bloque
-    ;
 
-/* For-each loop: PARA_CADA elemento EN conjunto HACER bloque */
-for_loop
-    ::= PARA_CADA IDENTIFICADOR EN expresion bloque
-    ;
+/* ---------- Llamada especial ---------- */
 
-/* Llamada VENN con lista de argumentos */
+/* venn(A,B,C) */
 llamada_venn
-    ::= VENN PAREN_ABRE lista_args PAREN_CIERRA
+    ::= VENN PAREN_ABRE lista_identificadores PAREN_CIERRA
     ;
 
-lista_args
-    ::= lista_args COMA expresion
-    | expresion
+lista_identificadores
+    ::= lista_identificadores COMA IDENTIFICADOR
+    | IDENTIFICADOR
     ;
 
-/* Conjunto literal { ... } */
-conjunto
+/* ---------- Condiciones logicas ---------- */
+
+/* Separada de estructuras SI para evitar ambiguedad */
+condicion
+    ::= expresion comparador expresion
+    ;
+
+comparador
+    ::= IGUALDAD
+    | CONTENCION
+    | PERTENENCIA
+    ;
+
+/* ---------- Expresiones de conjuntos ---------- */
+/* Se modela por niveles para reducir conflictos */
+
+expresion
+    ::= expresion_union
+    ;
+
+expresion_union
+    ::= expresion_union UNION expresion_interseccion
+    | expresion_interseccion
+    ;
+
+expresion_interseccion
+    ::= expresion_interseccion INTERSECCION expresion_diferencia
+    | expresion_diferencia
+    ;
+
+expresion_diferencia
+    ::= expresion_diferencia DIFERENCIA expresion_primaria
+    | expresion_diferencia DIFERENCIA_SIMETRICA expresion_primaria
+    | expresion_primaria
+    ;
+
+expresion_primaria
+    ::= IDENTIFICADOR
+    | ENTERO
+    | CARACTER
+    | conjunto_literal
+    | PAREN_ABRE expresion PAREN_CIERRA
+    ;
+
+/* ---------- Literales de conjunto ---------- */
+
+conjunto_literal
     ::= LLAVE_ABRE lista_elementos LLAVE_CIERRA
     | LLAVE_ABRE LLAVE_CIERRA
     ;
@@ -115,27 +239,4 @@ elemento
     ::= IDENTIFICADOR
     | ENTERO
     | CARACTER
-    ;
-
-/* Expresiones con operadores de conjuntos (precedencia definida arriba) */
-expresion
-    ::= expresion UNION expresion
-    | expresion INTERSECCION expresion
-    | expresion DIFERENCIA expresion
-    | expresion DIFERENCIA_SIMETRICA expresion
-    | termino
-    ;
-
-termino
-    ::= IDENTIFICADOR
-    | ENTERO
-    | conjunto
-    | PAREN_ABRE expresion PAREN_CIERRA
-    ;
-
-/* Condiciones comparativas */
-condicion
-    ::= expresion IGUALDAD expresion
-    | expresion CONTENCION expresion
-    | expresion PERTENENCIA expresion
     ;

@@ -10,6 +10,8 @@ public enum TokenType {
     PARA_CADA,
     EN,
     VENN,
+    UNIVERSO,
+    CONJUNTO,
 
     UNION,
     INTERSECCION,
