@@ -1,0 +1,17 @@
+// Archivo de Prueba 3: Integracion y Graficos Venn
+SET_START
+SetMasterFinal //nombre del programa
+INICIO
+  CONJUNTO A = { 'a', 'b', 'c', 'd' }
+  CONJUNTO B = { 'c', 'd', 'e', 'f' }
+  CONJUNTO C = { 'a', 'f', 'g' }
+
+  // Jerarquia de operaciones
+  CONJUNTO Resultado = (A U B) ∩ C
+
+  SI (Resultado == { 'a', 'c', 'f' }) ENTONCES {
+      // Disparador del modulo de graficos
+      VENN(A U B ∩ C)
+  }
+FIN
+SET_END

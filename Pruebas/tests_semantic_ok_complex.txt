@@ -1,0 +1,16 @@
+// Test semántico 8: caso complejo válido
+SET_START
+Sem_OK_Complex
+INICIO
+  CONJUNTO A = { 'a', 'b', 'c', 'd' }
+  CONJUNTO B = { 'c', 'd', 'e' }
+  CONJUNTO C = { 'a', 'e' }
+
+  CONJUNTO Resultado = (A U B) ∩ C
+
+  SI (Resultado == { 'a' }) ENTONCES {
+      VENN(A U B ∩ C)
+  }
+FIN
+SET_END
+

@@ -1,0 +1,17 @@
+// Test semántico 1: básico válido
+SET_START
+Sem_OK_Basic
+INICIO
+  CONJUNTO A = { 1, 2, 3 }
+  CONJUNTO B = { 3, 4 }
+  CONJUNTO C = A U B
+  ENTERO numero = 2
+  CONJUNTO ConjuntoA = {1, 2, 3}
+  CONJUNTO ConjuntoB = {2, 3, 4}
+  CONJUNTO Union = ConjuntoA U ConjuntoB
+  CONJUNTO Inter = ConjuntoA ∩ ConjuntoB
+  CONJUNTO DifSim = ConjuntoA ∆ ConjuntoB
+
+FIN
+SET_END
+

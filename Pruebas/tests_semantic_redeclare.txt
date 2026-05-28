@@ -1,0 +1,9 @@
+// Test semántico 3: redeclaración en mismo ámbito (debe fallar)
+SET_START
+Sem_Redeclare
+INICIO
+  CONJUNTO A = { 1, 2 }
+  CONJUNTO A = { 3, 4 } // redeclaración -> error semántico
+FIN
+SET_END
+

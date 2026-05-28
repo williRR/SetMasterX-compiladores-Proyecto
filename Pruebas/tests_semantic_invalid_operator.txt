@@ -1,0 +1,12 @@
+// Test semántico 5: operador de conjuntos con operando no conjunto (debe fallar)
+SET_START
+Sem_Invalid_Operator
+INICIO
+  CONJUNTO A = { 1, 2 }
+  ENTERO n = 5
+
+  // n no es conjunto -> operador UNION requiere conjuntos
+  A U n
+FIN
+SET_END
+

@@ -1,0 +1,11 @@
+// Test semántico 2: uso de variable no declarada (debe fallar)
+SET_START
+Sem_Undeclared
+INICIO
+  CONJUNTO A = { 1, 2 }
+
+  // X no fue declarada -> error semántico
+  X U A
+FIN
+SET_END
+

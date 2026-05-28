@@ -1,0 +1,14 @@
+// Archivo de Prueba 2: Gramatica y Control de Flujo
+SET_START
+ProgramaSintactico // Nombre del programa de prueba
+INICIO
+  CONJUNTO Universo = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
+  CONJUNTO Pares = { 2, 4, 6, 8, 10 }
+
+  // Evaluando anidacion y control de flujo
+  SI (Pares ⊆ Universo) ENTONCES {
+      CONJUNTO Impares = Universo - Pares
+  }
+
+FIN
+SET_END

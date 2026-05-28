@@ -1,0 +1,12 @@
+// Test semántico 6: VENN con argumento no conjunto (debe fallar)
+SET_START
+Sem_Invalid_Venn
+INICIO
+  CONJUNTO A = { 1, 2 }
+  ENTERO numero = 1
+
+  // VENN espera conjuntos
+  VENN(numero)
+FIN
+SET_END
+

@@ -1,0 +1,15 @@
+// Test semántico 7: contención con operando no conjunto (debe fallar)
+SET_START
+Sem_Invalid_Contencion
+INICIO
+  CONJUNTO A = { 1, 2 }
+  ENTERO numero = 2
+
+  // izquierda o derecha debe ser conjunto según uso
+  SI (A ⊆ numero) ENTONCES {
+      VENN(A U B ∩ C)
+  }
+
+FIN
+SET_END
+

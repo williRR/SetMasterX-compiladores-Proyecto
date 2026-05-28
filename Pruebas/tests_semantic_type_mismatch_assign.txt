@@ -1,0 +1,10 @@
+// Test semántico 4: asignación con tipo incompatible (debe fallar)
+SET_START
+Sem_Type_Mismatch
+INICIO
+  CONJUNTO A = { 1, 2 }
+  CONJUNTO B = { 2, 3 }
+  ENTERO n = A U B // intentar asignar conjunto a entero -> error
+FIN
+SET_END
+
