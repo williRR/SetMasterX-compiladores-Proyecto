@@ -59,48 +59,76 @@ public class Main {
                 System.err.println("No se pudo guardar la ruta: " + e.getMessage());
             }
         }
-        try (Reader reader = new InputStreamReader(
-                new FileInputStream(selected), StandardCharsets.UTF_8)) {
+        try {
+            try (Reader reader = new InputStreamReader(
+                    new FileInputStream(selected), StandardCharsets.UTF_8)) {
 
-            Lexer lexer = new Lexer(reader);
-            Parser parser = new Parser(lexer);
-
-            // El parser devuelve el AST del programa para ejecutar analisis semantico.
-            Symbol parseResult = parser.parse();
-            ProgramNode program = (ProgramNode) parseResult.value;
-
-            System.out.println("Analisis sintactico completado sin errores.");
-
-            SemanticAnalyzer semanticAnalyzer = new SemanticAnalyzer();
-            List<SemanticError> semanticErrors = semanticAnalyzer.analyze(program);
-            if (semanticErrors.isEmpty()) {
-                System.out.println("Analisis semantico completado sin errores.");
-                VennProgramExecutor vennProgramExecutor = new VennProgramExecutor();
-                List<URI> vennUrls = vennProgramExecutor.execute(program);
-                if (vennUrls.isEmpty()) {
-                    System.out.println("No se encontro ninguna instruccion VENN para generar.");
-                } else {
-                    System.out.println("Se generaron " + vennUrls.size() + " diagrama(s) Venn.");
-                    if (Desktop.isDesktopSupported()) {
-                        try {
-                            Desktop.getDesktop().browse(vennUrls.get(0));
-                        } catch (Exception browserError) {
-                            System.err.println("No se pudo abrir el navegador automaticamente: " + browserError.getMessage());
-                        }
+                Lexer lexer = new Lexer(reader);
+                while (true) {
+                    if (lexer.next_token() == null) {
+                        break;
                     }
                 }
-            } else {
-                for (SemanticError semanticError : semanticErrors) {
-                    System.err.println(semanticError);
+
+                try {
+                    Object lexicalErrorsObj = lexer.getClass().getMethod("getLexicalErrors").invoke(lexer);
+                    if (lexicalErrorsObj instanceof List<?> lexicalErrors && !lexicalErrors.isEmpty()) {
+                        System.err.println("Se detectaron " + lexicalErrors.size() + " error(es) lexico(s). No se ejecutara analisis sintactico ni semantico.");
+                        return;
+                    }
+                } catch (Exception reflectionError) {
+                    System.err.println("No se pudo consultar errores lexicos: " + reflectionError.getMessage());
+                    return;
                 }
-                System.err.println("Se detectaron " + semanticErrors.size() + " error(es) semantico(s).");
+            }
+
+            try (Reader reader = new InputStreamReader(
+                    new FileInputStream(selected), StandardCharsets.UTF_8)) {
+
+                Lexer lexer = new Lexer(reader);
+                try {
+                    lexer.getClass().getMethod("setTraceEnabled", boolean.class).invoke(lexer, false);
+                } catch (Exception ignored) {
+                    // Si el metodo no existe en la clase generada, seguimos sin desactivar trazas.
+                }
+
+                Parser parser = new Parser(lexer);
+
+                // El parser devuelve el AST del programa para ejecutar analisis semantico.
+                Symbol parseResult = parser.parse();
+                ProgramNode program = (ProgramNode) parseResult.value;
+
+                System.out.println("Analisis sintactico completado sin errores.");
+
+                SemanticAnalyzer semanticAnalyzer = new SemanticAnalyzer();
+                List<SemanticError> semanticErrors = semanticAnalyzer.analyze(program);
+                if (semanticErrors.isEmpty()) {
+                    System.out.println("Analisis semantico completado sin errores.");
+                    VennProgramExecutor vennProgramExecutor = new VennProgramExecutor();
+                    List<URI> vennUrls = vennProgramExecutor.execute(program);
+                    if (vennUrls.isEmpty()) {
+                        System.out.println("No se encontro ninguna instruccion VENN para generar.");
+                    } else {
+                        System.out.println("Se generaron " + vennUrls.size() + " diagrama(s) Venn.");
+                        if (Desktop.isDesktopSupported()) {
+                            try {
+                                Desktop.getDesktop().browse(vennUrls.get(0));
+                            } catch (Exception browserError) {
+                                System.err.println("No se pudo abrir el navegador automaticamente: " + browserError.getMessage());
+                            }
+                        }
+                    }
+                } else {
+                    for (SemanticError semanticError : semanticErrors) {
+                        System.err.println(semanticError);
+                    }
+                    System.err.println("Se detectaron " + semanticErrors.size() + " error(es) semantico(s).");
+                }
             }
 
         } catch (RuntimeException e) {
-            // Aqui suelen caer errores lexicos lanzados desde Lexer.flex
             System.err.println("Error lexico: " + e.getMessage());
         } catch (Exception e) {
-            // Aqui suelen caer errores del parser u otros errores de ejecucion
             System.err.println("Error al procesar archivo: " + e.getMessage());
         }
     }

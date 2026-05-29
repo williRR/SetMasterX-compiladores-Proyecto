@@ -12,6 +12,17 @@ import java_cup.runtime.Symbol;
 %cup
 
 %{
+    private boolean traceEnabled = true;
+    private final java.util.List<LexicalError> lexicalErrors = new java.util.ArrayList<>();
+
+    public void setTraceEnabled(boolean traceEnabled) {
+        this.traceEnabled = traceEnabled;
+    }
+
+    public java.util.List<LexicalError> getLexicalErrors() {
+        return java.util.List.copyOf(lexicalErrors);
+    }
+
     private String tokenName(int symCode) {
         return switch (symCode) {
             case sym.SET_START -> "SET_START";
@@ -55,6 +66,9 @@ import java_cup.runtime.Symbol;
     }
 
     private void printToken(int symCode) {
+        if (!traceEnabled) {
+            return;
+        }
         System.out.printf(
             "[LEXICO] %-20s lexema='%s' linea=%d columna=%d%n",
             tokenName(symCode),
@@ -65,6 +79,9 @@ import java_cup.runtime.Symbol;
     }
 
     private void printComment() {
+        if (!traceEnabled) {
+            return;
+        }
         System.out.printf(
             "[LEXICO] %-20s lexema='%s' linea=%d columna=%d%n",
             "COMENTARIO",
@@ -72,6 +89,21 @@ import java_cup.runtime.Symbol;
             yyline + 1,
             yycolumn + 1
         );
+    }
+
+    private void reportLexicalError() {
+        int line = yyline + 1;
+        int column = yycolumn + 1;
+        String symbol = yytext();
+        lexicalErrors.add(new LexicalError(symbol, line, column));
+        if (traceEnabled) {
+            System.err.printf(
+                "[LEXICO][ERROR] caracter no valido '%s' linea=%d columna=%d%n",
+                escapeLexeme(symbol),
+                line,
+                column
+            );
+        }
     }
 
     private Symbol symbol(int symCode) {
@@ -143,7 +175,5 @@ Espacios      = [ \t\r\n\f]+
 
 // Regla crítica de error (siempre al final)
 [^] {
-    throw new RuntimeException(
-        "Carácter no válido '" + yytext() + "' en línea " + (yyline + 1) + ", columna " + (yycolumn + 1)
-    );
+    reportLexicalError();
 }
