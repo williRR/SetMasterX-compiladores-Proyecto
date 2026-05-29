@@ -83,7 +83,9 @@ public final class VennProgramExecutor {
         }
 
         if (statement instanceof IfStatement ifStatement) {
-            executeStatement(ifStatement.body(), generated);
+            if (evaluateCondition(ifStatement.condition())) {
+                executeStatement(ifStatement.body(), generated);
+            }
             return;
         }
 
