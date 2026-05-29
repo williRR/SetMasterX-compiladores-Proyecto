@@ -8,8 +8,8 @@ INICIO
 
   CONJUNTO Resultado = (A U B) ∩ C
 
-  SI (Resultado == { 'a' }) ENTONCES {
-      VENN(A U B ∩ C)
+  SI (Resultado == { 'a', 'e' }) ENTONCES {
+      VENN(A)
   }
 FIN
 SET_END

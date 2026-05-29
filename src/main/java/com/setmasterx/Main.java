@@ -3,6 +3,7 @@ package com.setmasterx;
 import com.setmasterx.ast.ProgramNode;
 import com.setmasterx.semantic.SemanticAnalyzer;
 import com.setmasterx.semantic.SemanticError;
+import com.setmasterx.venn.VennProgramExecutor;
 import java_cup.runtime.Symbol;
 
 import javax.swing.JFileChooser;
@@ -12,6 +13,8 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.io.File;
+import java.net.URI;
+import java.awt.Desktop;
 import java.util.prefs.Preferences;
 import java.util.List;
 
@@ -43,20 +46,22 @@ public class Main {
 
         // Guardar la carpeta padre seleccionada en Preferences para la proxima ejecución
         File selected = chooser.getSelectedFile();
-        if (selected != null) {
-            String parent = selected.getParent();
-            if (parent != null) {
-                try {
-                    prefs.put("lastDir", parent);
-                    prefs.flush(); //fuerza persistencia inmediata
-                } catch (Exception e) {
-                    // No fatal: seguimos sin interrumpir la ejecucion si falla el guardado
-                    System.err.println("No se pudo guardar la ruta: " + e.getMessage());
-                }
+        if (selected == null) {
+            System.out.println("No se selecciono archivo.");
+            return;
+        }
+        String parent = selected.getParent();
+        if (parent != null) {
+            try {
+                prefs.put("lastDir", parent);
+                prefs.flush(); //fuerza persistencia inmediata
+            } catch (Exception e) {
+                // No fatal: seguimos sin interrumpir la ejecucion si falla el guardado
+                System.err.println("No se pudo guardar la ruta: " + e.getMessage());
             }
         }
         try (Reader reader = new InputStreamReader(
-                new FileInputStream(chooser.getSelectedFile()), StandardCharsets.UTF_8)) {
+                new FileInputStream(selected), StandardCharsets.UTF_8)) {
 
             Lexer lexer = new Lexer(reader);
             Parser parser = new Parser(lexer);
@@ -71,6 +76,20 @@ public class Main {
             List<SemanticError> semanticErrors = semanticAnalyzer.analyze(program);
             if (semanticErrors.isEmpty()) {
                 System.out.println("Analisis semantico completado sin errores.");
+                VennProgramExecutor vennProgramExecutor = new VennProgramExecutor();
+                List<URI> vennUrls = vennProgramExecutor.execute(program);
+                if (vennUrls.isEmpty()) {
+                    System.out.println("No se encontro ninguna instruccion VENN para generar.");
+                } else {
+                    System.out.println("Se generaron " + vennUrls.size() + " diagrama(s) Venn.");
+                    if (Desktop.isDesktopSupported()) {
+                        try {
+                            Desktop.getDesktop().browse(vennUrls.get(0));
+                        } catch (Exception browserError) {
+                            System.err.println("No se pudo abrir el navegador automaticamente: " + browserError.getMessage());
+                        }
+                    }
+                }
             } else {
                 for (SemanticError semanticError : semanticErrors) {
                     System.err.println(semanticError);
