@@ -131,42 +131,8 @@ public final class VennProgramExecutor {
     private VennDiagramSpec buildVennSpec(VennStatement venn) {
         List<ExpressionNode> args = venn.arguments();
         String captionBase = "Expresión visualizada: " + expressionToText(args.size() == 1 ? args.get(0) : null, args);
-
         if (args.size() == 1) {
-            ExpressionNode expression = args.get(0);
-            LinkedHashSet<String> referencedSets = collectReferencedSetNames(expression);
-            if (!referencedSets.isEmpty() && referencedSets.size() <= 3) {
-                List<String> labels = new ArrayList<>();
-                List<LinkedHashSet<String>> values = new ArrayList<>();
-                boolean allValid = true;
-                for (String setName : referencedSets) {
-                    Object value = resolveSymbol(setName);
-                    if (!(value instanceof Set<?> rawSet)) {
-                        allValid = false;
-                        break;
-                    }
-                    labels.add(setName);
-                    values.add(normalizeSet(rawSet));
-                }
-                if (allValid) {
-                    return new VennDiagramSpec(
-                            buildTitle(),
-                            captionBase,
-                            labels,
-                            values,
-                            ""
-                    );
-                }
-            }
-
-            LinkedHashSet<String> evaluated = renderableSet(evaluateExpression(expression));
-            return new VennDiagramSpec(
-                    buildTitle(),
-                    captionBase + " " + LIMITED_NOTE,
-                    List.of(shortLabelForExpression(expression, 1)),
-                    List.of(evaluated),
-                    LIMITED_NOTE
-            );
+            return buildDirectExpressionSpec(args.get(0));
         }
 
         List<String> labels = new ArrayList<>();
@@ -183,7 +149,125 @@ public final class VennProgramExecutor {
                 : "";
 
         String caption = captionBase + (note.isBlank() ? "" : " " + note);
-        return new VennDiagramSpec(buildTitle(), caption, labels, values, note);
+        return new VennDiagramSpec(buildTitle(), caption, labels, values, note, Set.of());
+    }
+
+    private VennDiagramSpec buildDirectExpressionSpec(ExpressionNode expression) {
+        String captionBase = "Expresión visualizada: " + expressionToText(expression);
+        LinkedHashSet<String> referencedSets = collectReferencedSetNames(expression);
+        LinkedHashSet<String> resultSet = renderableSet(evaluateExpression(expression));
+
+        if (referencedSets.isEmpty()) {
+            return new VennDiagramSpec(
+                    buildTitle(),
+                    captionBase,
+                    List.of(shortLabelForExpression(expression, 1)),
+                    List.of(resultSet),
+                    "",
+                    Set.of("single")
+            );
+        }
+
+        if (referencedSets.size() > 3) {
+            return new VennDiagramSpec(
+                    buildTitle(),
+                    captionBase + " " + LIMITED_NOTE,
+                    List.of("Resultado"),
+                    List.of(resultSet),
+                    LIMITED_NOTE,
+                    Set.of("single")
+            );
+        }
+
+        List<String> labels = new ArrayList<>();
+        List<LinkedHashSet<String>> values = new ArrayList<>();
+        for (String setName : referencedSets) {
+            Object value = resolveSymbol(setName);
+            if (!(value instanceof Set<?> rawSet)) {
+                throw new IllegalStateException("La variable '" + setName + "' no es un conjunto valido para VENN.");
+            }
+            labels.add(setName);
+            values.add(normalizeSet(rawSet));
+        }
+
+        return new VennDiagramSpec(
+                buildTitle(),
+                captionBase,
+                labels,
+                values,
+                "",
+                highlightRegions(labels, values, resultSet)
+        );
+    }
+
+    private Set<String> highlightRegions(List<String> labels, List<LinkedHashSet<String>> values, LinkedHashSet<String> resultSet) {
+        if (labels.isEmpty()) {
+            return Set.of();
+        }
+
+        if (labels.size() == 1) {
+            return resultSet.isEmpty() ? Set.of() : Set.of("single");
+        }
+
+        Set<String> highlights = new LinkedHashSet<>();
+        if (labels.size() == 2) {
+            LinkedHashSet<String> a = values.get(0);
+            LinkedHashSet<String> b = values.get(1);
+            LinkedHashSet<String> onlyA = difference(a, b);
+            LinkedHashSet<String> onlyB = difference(b, a);
+            LinkedHashSet<String> both = intersection(a, b);
+            if (overlaps(onlyA, resultSet)) highlights.add("aOnly");
+            if (overlaps(both, resultSet)) highlights.add("both");
+            if (overlaps(onlyB, resultSet)) highlights.add("bOnly");
+            return highlights;
+        }
+
+        LinkedHashSet<String> a = values.get(0);
+        LinkedHashSet<String> b = values.get(1);
+        LinkedHashSet<String> c = values.get(2);
+        LinkedHashSet<String> ab = intersection(a, b);
+        LinkedHashSet<String> ac = intersection(a, c);
+        LinkedHashSet<String> bc = intersection(b, c);
+        LinkedHashSet<String> abc = intersection(ab, c);
+
+        LinkedHashSet<String> onlyA = singletonsFrom(a, ab, ac, abc);
+        LinkedHashSet<String> onlyB = singletonsFrom(b, ab, bc, abc);
+        LinkedHashSet<String> onlyC = singletonsFrom(c, ac, bc, abc);
+        LinkedHashSet<String> onlyAB = pairRegion(ab, abc);
+        LinkedHashSet<String> onlyAC = pairRegion(ac, abc);
+        LinkedHashSet<String> onlyBC = pairRegion(bc, abc);
+
+        if (overlaps(onlyA, resultSet)) highlights.add("aOnly");
+        if (overlaps(onlyB, resultSet)) highlights.add("bOnly");
+        if (overlaps(onlyC, resultSet)) highlights.add("cOnly");
+        if (overlaps(onlyAB, resultSet)) highlights.add("ab");
+        if (overlaps(onlyAC, resultSet)) highlights.add("ac");
+        if (overlaps(onlyBC, resultSet)) highlights.add("bc");
+        if (overlaps(abc, resultSet)) highlights.add("abc");
+        return highlights;
+    }
+
+    private boolean overlaps(Set<String> region, Set<String> resultSet) {
+        for (String element : region) {
+            if (resultSet.contains(element)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private LinkedHashSet<String> singletonsFrom(LinkedHashSet<String> base, LinkedHashSet<String> ab, LinkedHashSet<String> ac, LinkedHashSet<String> abc) {
+        LinkedHashSet<String> result = new LinkedHashSet<>(base);
+        result.removeAll(ab);
+        result.removeAll(ac);
+        result.removeAll(abc);
+        return result;
+    }
+
+    private LinkedHashSet<String> pairRegion(LinkedHashSet<String> pair, LinkedHashSet<String> abc) {
+        LinkedHashSet<String> result = new LinkedHashSet<>(pair);
+        result.removeAll(abc);
+        return result;
     }
 
     private String buildTitle() {
@@ -253,6 +337,7 @@ public final class VennProgramExecutor {
         throw new IllegalStateException("Tipo de expresion no soportado: " + expression.getClass().getSimpleName());
     }
 
+    @SuppressWarnings("unused")
     private boolean evaluateCondition(ConditionNode condition) {
         Object left = evaluateExpression(condition.left());
         Object right = evaluateExpression(condition.right());
@@ -490,16 +575,16 @@ public final class VennProgramExecutor {
             List<String> labels = spec.labels();
             List<LinkedHashSet<String>> sets = spec.sets();
             return switch (labels.size()) {
-                case 1 -> buildSingleSetSvg(labels.get(0), sets.get(0));
-                case 2 -> buildTwoSetSvg(labels, sets);
-                case 3 -> buildThreeSetSvg(labels, sets);
+                case 1 -> buildSingleSetSvg(labels.get(0), sets.get(0), spec.highlightedRegions());
+                case 2 -> buildTwoSetSvg(labels, sets, spec.highlightedRegions());
+                case 3 -> buildThreeSetSvg(labels, sets, spec.highlightedRegions());
                 default -> buildNoVennSvg(labels, spec.caption());
             };
         }
 
-        private String buildSingleSetSvg(String label, LinkedHashSet<String> set) {
-            String title = escapeHtml(label) + " (" + set.size() + ")";
-            String elements = escapeHtml("{" + String.join(", ", set) + "}");
+        private String buildSingleSetSvg(String label, LinkedHashSet<String> set, Set<String> highlights) {
+            String title = escapeHtml(label);
+            String elements = escapeHtml(formatElements(set));
             return "<svg viewBox='0 0 900 420' role='img' aria-label='Diagrama de un conjunto'>"
                     + "<defs>"
                     + colorDefs()
@@ -507,17 +592,16 @@ public final class VennProgramExecutor {
                     + "<rect x='0' y='0' width='900' height='420' rx='18' fill='#fbfcff' stroke='#e5e7eb'/>"
                     + circle(450, 210, 130, "set-a")
                     + "<text x='450' y='76' text-anchor='middle' class='set-label'>" + title + "</text>"
-                    + "<text x='450' y='215' text-anchor='middle' class='count'>" + set.size() + "</text>"
-                    + "<text x='450' y='372' text-anchor='middle' class='elements'>" + elements + "</text>"
+                    + regionBox(450, 210, 160, 90, "Solo A", elements, highlights.contains("single"))
                     + "</svg>";
         }
 
-        private String buildTwoSetSvg(List<String> labels, List<LinkedHashSet<String>> sets) {
+        private String buildTwoSetSvg(List<String> labels, List<LinkedHashSet<String>> sets, Set<String> highlights) {
             LinkedHashSet<String> a = sets.get(0);
             LinkedHashSet<String> b = sets.get(1);
-            int onlyA = difference(a, b).size();
-            int onlyB = difference(b, a).size();
-            int both = intersection(a, b).size();
+            String onlyA = escapeHtml(formatElements(difference(a, b)));
+            String onlyB = escapeHtml(formatElements(difference(b, a)));
+            String both = escapeHtml(formatElements(intersection(a, b)));
 
             return "<svg viewBox='0 0 900 470' role='img' aria-label='Diagrama de dos conjuntos'>"
                     + "<defs>" + colorDefs() + "</defs>"
@@ -526,14 +610,13 @@ public final class VennProgramExecutor {
                     + circle(540, 240, 150, "set-b")
                     + "<text x='360' y='72' text-anchor='middle' class='set-label'>" + escapeHtml(labels.get(0)) + " (" + a.size() + ")</text>"
                     + "<text x='540' y='72' text-anchor='middle' class='set-label'>" + escapeHtml(labels.get(1)) + " (" + b.size() + ")</text>"
-                    + "<text x='295' y='255' text-anchor='middle' class='count'>" + onlyA + "</text>"
-                    + "<text x='450' y='255' text-anchor='middle' class='count'>" + both + "</text>"
-                    + "<text x='605' y='255' text-anchor='middle' class='count'>" + onlyB + "</text>"
-                    + "<text x='450' y='430' text-anchor='middle' class='elements'>A: " + escapeHtml(formatElements(a)) + " • B: " + escapeHtml(formatElements(b)) + "</text>"
+                    + regionBox(285, 245, 150, 95, escapeHtml(labels.get(0) + " solo"), onlyA, highlights.contains("aOnly"))
+                    + regionBox(450, 245, 160, 100, escapeHtml(labels.get(0) + " ∩ " + labels.get(1)), both, highlights.contains("both"))
+                    + regionBox(615, 245, 150, 95, escapeHtml(labels.get(1) + " solo"), onlyB, highlights.contains("bOnly"))
                     + "</svg>";
         }
 
-        private String buildThreeSetSvg(List<String> labels, List<LinkedHashSet<String>> sets) {
+        private String buildThreeSetSvg(List<String> labels, List<LinkedHashSet<String>> sets, Set<String> highlights) {
             LinkedHashSet<String> a = sets.get(0);
             LinkedHashSet<String> b = sets.get(1);
             LinkedHashSet<String> c = sets.get(2);
@@ -543,12 +626,13 @@ public final class VennProgramExecutor {
             LinkedHashSet<String> bc = intersection(b, c);
             LinkedHashSet<String> abc = intersection(ab, c);
 
-            int onlyA = a.size() - ab.size() - ac.size() + abc.size();
-            int onlyB = b.size() - ab.size() - bc.size() + abc.size();
-            int onlyC = c.size() - ac.size() - bc.size() + abc.size();
-            int onlyAB = ab.size() - abc.size();
-            int onlyAC = ac.size() - abc.size();
-            int onlyBC = bc.size() - abc.size();
+            String onlyAElements = escapeHtml(formatElements(singletonsFrom(a, ab, ac, abc)));
+            String onlyBElements = escapeHtml(formatElements(singletonsFrom(b, ab, bc, abc)));
+            String onlyCElements = escapeHtml(formatElements(singletonsFrom(c, ac, bc, abc)));
+            String onlyABElements = escapeHtml(formatElements(pairRegion(ab, abc)));
+            String onlyACElements = escapeHtml(formatElements(pairRegion(ac, abc)));
+            String onlyBCElements = escapeHtml(formatElements(pairRegion(bc, abc)));
+            String abcElements = escapeHtml(formatElements(abc));
 
             return "<svg viewBox='0 0 900 560' role='img' aria-label='Diagrama de tres conjuntos'>"
                     + "<defs>" + colorDefs() + "</defs>"
@@ -559,35 +643,28 @@ public final class VennProgramExecutor {
                     + "<text x='360' y='72' text-anchor='middle' class='set-label'>" + escapeHtml(labels.get(0)) + " (" + a.size() + ")</text>"
                     + "<text x='540' y='72' text-anchor='middle' class='set-label'>" + escapeHtml(labels.get(1)) + " (" + b.size() + ")</text>"
                     + "<text x='450' y='520' text-anchor='middle' class='set-label'>" + escapeHtml(labels.get(2)) + " (" + c.size() + ")</text>"
-                    + "<text x='320' y='180' text-anchor='middle' class='count'>" + onlyA + "</text>"
-                    + "<text x='580' y='180' text-anchor='middle' class='count'>" + onlyB + "</text>"
-                    + "<text x='450' y='435' text-anchor='middle' class='count'>" + onlyC + "</text>"
-                    + "<text x='450' y='185' text-anchor='middle' class='count'>" + onlyAB + "</text>"
-                    + "<text x='390' y='305' text-anchor='middle' class='count'>" + onlyAC + "</text>"
-                    + "<text x='510' y='305' text-anchor='middle' class='count'>" + onlyBC + "</text>"
-                    + "<text x='450' y='255' text-anchor='middle' class='count'>" + abc.size() + "</text>"
-                    + "<text x='450' y='545' text-anchor='middle' class='elements'>"
-                    + "A: " + escapeHtml(formatElements(a))
-                    + " • B: " + escapeHtml(formatElements(b))
-                    + " • C: " + escapeHtml(formatElements(c))
-                    + "</text>"
+                    + regionBox(300, 190, 145, 95, escapeHtml(labels.get(0) + " solo"), onlyAElements, highlights.contains("aOnly"))
+                    + regionBox(600, 190, 145, 95, escapeHtml(labels.get(1) + " solo"), onlyBElements, highlights.contains("bOnly"))
+                    + regionBox(450, 450, 155, 95, escapeHtml(labels.get(2) + " solo"), onlyCElements, highlights.contains("cOnly"))
+                    + regionBox(450, 185, 160, 85, escapeHtml(labels.get(0) + " ∩ " + labels.get(1)), onlyABElements, highlights.contains("ab"))
+                    + regionBox(375, 320, 150, 95, escapeHtml(labels.get(0) + " ∩ " + labels.get(2)), onlyACElements, highlights.contains("ac"))
+                    + regionBox(525, 320, 150, 95, escapeHtml(labels.get(1) + " ∩ " + labels.get(2)), onlyBCElements, highlights.contains("bc"))
+                    + regionBox(450, 255, 150, 85, escapeHtml(labels.get(0) + " ∩ " + labels.get(1) + " ∩ " + labels.get(2)), abcElements, highlights.contains("abc"))
                     + "</svg>";
         }
 
         private String buildNoVennSvg(List<String> labels, String caption) {
-            StringBuilder builder = new StringBuilder();
-            builder.append("<svg viewBox='0 0 900 320' role='img' aria-label='Diagrama no soportado'>");
-            builder.append("<defs>").append(colorDefs()).append("</defs>");
-            builder.append("<rect x='0' y='0' width='900' height='320' rx='18' fill='#fbfcff' stroke='#e5e7eb'/>");
-            builder.append("<text x='450' y='120' text-anchor='middle' class='set-label'>Vista local generada</text>");
-            builder.append("<text x='450' y='160' text-anchor='middle' class='elements'>");
-            builder.append(escapeHtml(caption));
-            builder.append("</text>");
-            builder.append("<text x='450' y='215' text-anchor='middle' class='elements'>Conjuntos: ");
-            builder.append(escapeHtml(String.join(", ", labels)));
-            builder.append("</text>");
-            builder.append("</svg>");
-            return builder.toString();
+            return "<svg viewBox='0 0 900 320' role='img' aria-label='Diagrama no soportado'>"
+                    + "<defs>" + colorDefs() + "</defs>"
+                    + "<rect x='0' y='0' width='900' height='320' rx='18' fill='#fbfcff' stroke='#e5e7eb'/>"
+                    + "<text x='450' y='120' text-anchor='middle' class='set-label'>Vista local generada</text>"
+                    + "<text x='450' y='160' text-anchor='middle' class='elements'>"
+                    + escapeHtml(caption)
+                    + "</text>"
+                    + "<text x='450' y='215' text-anchor='middle' class='elements'>Conjuntos: "
+                    + escapeHtml(String.join(", ", labels))
+                    + "</text>"
+                    + "</svg>";
         }
 
         private String buildSummary(VennDiagramSpec spec) {
@@ -605,17 +682,44 @@ public final class VennProgramExecutor {
             return builder.toString();
         }
 
+        private String regionBox(int x, int y, int width, int height, String title, String elements, boolean highlight) {
+            int left = x - (width / 2);
+            int top = y - (height / 2);
+            return "<foreignObject x='" + left + "' y='" + top + "' width='" + width + "' height='" + height + "'>"
+                    + "<div xmlns='http://www.w3.org/1999/xhtml' class='region-box" + (highlight ? " highlight" : "") + "'>"
+                    + "<div class='region-title'>" + title + "</div>"
+                    + "<div class='region-elements'>" + elements + "</div>"
+                    + "</div></foreignObject>";
+        }
+
+        private LinkedHashSet<String> singletonsFrom(LinkedHashSet<String> base, LinkedHashSet<String> ab, LinkedHashSet<String> ac, LinkedHashSet<String> abc) {
+            LinkedHashSet<String> result = new LinkedHashSet<>(base);
+            result.removeAll(ab);
+            result.removeAll(ac);
+            result.removeAll(abc);
+            return result;
+        }
+
+        private LinkedHashSet<String> pairRegion(LinkedHashSet<String> pair, LinkedHashSet<String> abc) {
+            LinkedHashSet<String> result = new LinkedHashSet<>(pair);
+            result.removeAll(abc);
+            return result;
+        }
+
         private String formatElements(LinkedHashSet<String> set) {
             return "{" + String.join(", ", set) + "}";
         }
 
         private String colorDefs() {
             return "<style>"
-                    + ".set-a{fill:#2563eb;fill-opacity:.28;stroke:#1d4ed8;stroke-width:3}"
-                    + ".set-b{fill:#f59e0b;fill-opacity:.28;stroke:#d97706;stroke-width:3}"
-                    + ".set-c{fill:#10b981;fill-opacity:.28;stroke:#059669;stroke-width:3}"
+                    + ".set-a{fill:#2563eb;fill-opacity:.05;stroke:#1d4ed8;stroke-width:3}"
+                    + ".set-b{fill:#f59e0b;fill-opacity:.05;stroke:#d97706;stroke-width:3}"
+                    + ".set-c{fill:#10b981;fill-opacity:.05;stroke:#059669;stroke-width:3}"
                     + ".set-label{font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;fill:#111827}"
-                    + ".count{font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;fill:#111827}"
+                    + ".region-box{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;overflow:hidden;padding:2px 4px;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;color:#111827;border-radius:14px;background:transparent;transition:all .15s ease-in-out}"
+                    + ".region-box.highlight{background:rgba(250,204,21,0.38);box-shadow:0 0 0 2px rgba(180,83,9,0.65) inset;transform:scale(1.01)}"
+                    + ".region-title{font-size:11px;font-weight:700;color:#374151;line-height:1.1}"
+                    + ".region-elements{font-size:12px;font-weight:700;line-height:1.2;white-space:normal;word-break:break-word;color:#111827}"
                     + ".elements{font-family:Arial,Helvetica,sans-serif;font-size:15px;fill:#374151}"
                     + "</style>";
         }
@@ -661,7 +765,7 @@ public final class VennProgramExecutor {
         }
     }
 
-    private record VennDiagramSpec(String title, String caption, List<String> labels, List<LinkedHashSet<String>> sets, String note) {
+    private record VennDiagramSpec(String title, String caption, List<String> labels, List<LinkedHashSet<String>> sets, String note, Set<String> highlightedRegions) {
     }
 }
 

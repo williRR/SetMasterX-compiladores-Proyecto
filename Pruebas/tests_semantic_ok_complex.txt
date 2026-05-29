@@ -7,9 +7,10 @@ INICIO
   CONJUNTO C = { 'a', 'e' }
 
   CONJUNTO Resultado = (A U B) ∩ C
+  CONJUNTO Resultado2 = A U B
 
   SI (Resultado == { 'a', 'e' }) ENTONCES {
-      VENN(A)
+      VENN(A U B)
   }
 FIN
 SET_END
