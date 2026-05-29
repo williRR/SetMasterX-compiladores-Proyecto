@@ -12,10 +12,74 @@ import java_cup.runtime.Symbol;
 %cup
 
 %{
+    private String tokenName(int symCode) {
+        return switch (symCode) {
+            case sym.SET_START -> "SET_START";
+            case sym.SET_END -> "SET_END";
+            case sym.INICIO -> "INICIO";
+            case sym.FIN -> "FIN";
+            case sym.SI -> "SI";
+            case sym.ENTONCES -> "ENTONCES";
+            case sym.PARA_CADA -> "PARA_CADA";
+            case sym.EN -> "EN";
+            case sym.VENN -> "VENN";
+            case sym.UNIVERSO -> "UNIVERSO";
+            case sym.CONJUNTO -> "CONJUNTO";
+            case sym.TIPO_ENTERO -> "TIPO_ENTERO";
+            case sym.UNION -> "UNION";
+            case sym.INTERSECCION -> "INTERSECCION";
+            case sym.DIFERENCIA -> "DIFERENCIA";
+            case sym.DIFERENCIA_SIMETRICA -> "DIFERENCIA_SIMETRICA";
+            case sym.CONTENCION -> "CONTENCION";
+            case sym.PERTENENCIA -> "PERTENENCIA";
+            case sym.IGUALDAD -> "IGUALDAD";
+            case sym.ASIGNACION -> "ASIGNACION";
+            case sym.LLAVE_ABRE -> "LLAVE_ABRE";
+            case sym.LLAVE_CIERRA -> "LLAVE_CIERRA";
+            case sym.PAREN_ABRE -> "PAREN_ABRE";
+            case sym.PAREN_CIERRA -> "PAREN_CIERRA";
+            case sym.COMA -> "COMA";
+            case sym.IDENTIFICADOR -> "IDENTIFICADOR";
+            case sym.ENTERO -> "ENTERO";
+            case sym.CARACTER -> "CARACTER";
+            default -> "TOKEN_" + symCode;
+        };
+    }
+
+    private String escapeLexeme(String lexeme) {
+        return lexeme
+            .replace("\\", "\\\\")
+            .replace("\r", "\\r")
+            .replace("\n", "\\n")
+            .replace("\t", "\\t");
+    }
+
+    private void printToken(int symCode) {
+        System.out.printf(
+            "[LEXICO] %-20s lexema='%s' linea=%d columna=%d%n",
+            tokenName(symCode),
+            escapeLexeme(yytext()),
+            yyline + 1,
+            yycolumn + 1
+        );
+    }
+
+    private void printComment() {
+        System.out.printf(
+            "[LEXICO] %-20s lexema='%s' linea=%d columna=%d%n",
+            "COMENTARIO",
+            escapeLexeme(yytext()),
+            yyline + 1,
+            yycolumn + 1
+        );
+    }
+
     private Symbol symbol(int symCode) {
+        printToken(symCode);
         return new Symbol(symCode, yyline + 1, yycolumn + 1, yytext());
      }
     private Symbol symbol(int symCode, Object value) {
+        printToken(symCode);
         return new Symbol(symCode, yyline + 1, yycolumn + 1, value);
      }
 %}
@@ -35,8 +99,8 @@ Espacios      = [ \t\r\n\f]+
 {Espacios}                { /* ignorar */ }
 
 // Comentarios
-"//".*                    { /* ignorar */ }
-[/][*][^*]*[*]+([^/*][^*]*[*]+)*[/]   { /* ignorar */ }
+"//".*                    { printComment(); /* ignorar */ }
+[/][*][^*]*[*]+([^/*][^*]*[*]+)*[/]   { printComment(); /* ignorar */ }
 
 // Tokens de estructura
 "SET_START"               { return symbol(sym.SET_START); }
