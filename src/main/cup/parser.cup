@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* =========================
-   Parser behavior / errors
+   Comportamiento / manejo de errores del parser
    ========================= */
 parser code {:
     @Override
@@ -65,7 +65,7 @@ action code {:
 :};
 
 /* =========================
-   Terminals
+   Terminales
    ========================= */
 terminal SET_START, SET_END, INICIO, FIN;
 terminal SI, ENTONCES, PARA_CADA, EN, VENN;
@@ -80,7 +80,7 @@ terminal Character CARACTER;
 terminal TIPO_ENTERO;
 
 /* =========================
-   Non terminals
+   Non terminales
    ========================= */
 non terminal ProgramNode programa;
 
@@ -113,19 +113,19 @@ non terminal List lista_expresiones;
 non terminal ExpressionNode conjunto_o_expresion;
 
 /* =========================
-   Precedence / associativity
+   Precedencia / Asociatividad
    ========================= */
 precedence left UNION;
 precedence left INTERSECCION;
 precedence left DIFERENCIA, DIFERENCIA_SIMETRICA;
 
 /* =========================
-   Start symbol
+   Simbolo Inicial
    ========================= */
 start with programa;
 
 /* =========================
-   Grammar rules
+   Reglas Gramaticales
    ========================= */
 
 /* Estructura obligatoria:
@@ -235,11 +235,7 @@ conjunto_o_expresion
 /* ---------- Llamada especial ---------- */
 
 /* VENN: puede recibir identificadores o expresiones complejas */
-/* Ejemplos:
-   VENN(A, B, C)           -> identificadores simples
-   VENN(A U B, C ∩ D)      -> expresiones con operadores
-   VENN(A U B ∩ C)         -> una expresión compleja
-*/
+
 llamada_venn
     ::= VENN:v PAREN_ABRE lista_expresiones:args PAREN_CIERRA
         {: RESULT = new VennStatement((List<ExpressionNode>) args, vleft, vright); :}

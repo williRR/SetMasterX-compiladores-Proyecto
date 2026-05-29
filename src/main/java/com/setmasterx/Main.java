@@ -54,9 +54,8 @@ public class Main {
         if (parent != null) {
             try {
                 prefs.put("lastDir", parent);
-                prefs.flush(); //fuerza persistencia inmediata
+                prefs.flush();
             } catch (Exception e) {
-                // No fatal: seguimos sin interrumpir la ejecucion si falla el guardado
                 System.err.println("No se pudo guardar la ruta: " + e.getMessage());
             }
         }
